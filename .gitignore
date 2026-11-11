@@ -1,0 +1,34 @@
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.kdbx
+*credentials*.json
+*service-account*.json
+*service_account*.json
+*secret*.json
+*.credential.json
+
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+*.egg-info/
+
+# Local logs and temporary artifacts
+*.log
+logs/
+var/
+artifacts/
+tmp/
+temp/
+*.tmp

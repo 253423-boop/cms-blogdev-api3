@@ -1,0 +1,44 @@
+name: API 3 CI
+
+on:
+  push:
+    branches: [main, master, develop]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      mongodb:
+        image: mongo:7.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --eval 'db.adminCommand(\"ping\")'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run test suite
+        env:
+          MONGODB_URI: mongodb://localhost:27017
+          MONGODB_DATABASE: cms_blogdev_metrics_test
+          API3_SERVICE_TOKEN: "ci_service_token_opaque_32_bytes_test_key_ok"
+          GOOGLE_SYNC_ENABLED: "false"
+        run: pytest -q
