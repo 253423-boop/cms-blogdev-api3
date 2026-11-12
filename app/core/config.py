@@ -60,6 +60,7 @@ class Settings(BaseSettings):
     api1_metrics_resolver_token: SecretStr | None = None
     api1_metrics_resolver_timeout_seconds: float = Field(default=10, gt=0, le=60)
     google_application_credentials: str | None = None
+    google_application_credentials_json: SecretStr | None = None
     google_site_properties: dict[str, GoogleSiteProperties] = Field(default_factory=dict)
     google_sync_enabled: bool = False
     google_sync_lookback_days: int = Field(default=7, ge=1, le=90)

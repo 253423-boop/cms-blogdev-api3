@@ -533,3 +533,79 @@ def test_search_console_resolution_failure_writes_nothing() -> None:
     with pytest.raises(GoogleConnectionError, match="unavailable"):
         asyncio.run(service.sync_search_console("site-1", date(2026, 10, 26), date(2026, 10, 26)))
     assert repository.records == []
+
+
+def test_credentials_rejects_missing_configuration() -> None:
+    from app.clients.google.credentials import get_service_account_credentials
+
+    settings = Settings(_env_file=None, api3_service_token="x" * 43, google_application_credentials=None)
+    with pytest.raises(GoogleConfigurationError, match="not configured"):
+        get_service_account_credentials(settings, ["scope1"])
+
+
+def test_credentials_rejects_nonexistent_file() -> None:
+    from app.clients.google.credentials import get_service_account_credentials
+
+    settings = Settings(
+        _env_file=None,
+        api3_service_token="x" * 43,
+        google_application_credentials="/non/existent/path.json",
+    )
+    with pytest.raises(GoogleConfigurationError, match="not found"):
+        get_service_account_credentials(settings, ["scope1"])
+
+
+def test_credentials_loads_from_render_secret_file(tmp_path, monkeypatch) -> None:
+    import app.clients.google.credentials as creds_module
+    from app.clients.google.credentials import get_service_account_credentials
+
+    fake_secret_dir = tmp_path / "secrets"
+    fake_secret_dir.mkdir()
+    secret_file = fake_secret_dir / "cms-blogdev-metricas.json"
+    secret_file.write_text('{"type": "service_account"}', encoding="utf-8")
+
+    monkeypatch.setattr(creds_module, "RENDER_SECRETS_DIR", fake_secret_dir)
+    monkeypatch.setattr(
+        creds_module.service_account.Credentials,
+        "from_service_account_file",
+        lambda path, scopes: f"creds_from_file:{path}:{scopes[0]}",
+    )
+
+    settings = Settings(_env_file=None, api3_service_token="x" * 43, google_application_credentials=None)
+    result = get_service_account_credentials(settings, ["https://example.com/scope"])
+    assert result == f"creds_from_file:{secret_file}:https://example.com/scope"
+
+
+def test_credentials_loads_from_json_string(monkeypatch) -> None:
+    import app.clients.google.credentials as creds_module
+    from app.clients.google.credentials import get_service_account_credentials
+
+    monkeypatch.setattr(
+        creds_module.service_account.Credentials,
+        "from_service_account_info",
+        lambda info, scopes: f"creds_from_json:{info.get('project_id')}:{scopes[0]}",
+    )
+
+    settings = Settings(
+        _env_file=None,
+        api3_service_token="x" * 43,
+        google_application_credentials=None,
+        google_application_credentials_json='{"project_id": "test-project-123"}',
+    )
+    result = get_service_account_credentials(settings, ["https://example.com/scope"])
+    assert result == "creds_from_json:test-project-123:https://example.com/scope"
+
+
+def test_credentials_rejects_invalid_json_string() -> None:
+    from app.clients.google.credentials import get_service_account_credentials
+
+    settings = Settings(
+        _env_file=None,
+        api3_service_token="x" * 43,
+        google_application_credentials=None,
+        google_application_credentials_json="not-valid-json",
+    )
+    with pytest.raises(GoogleConfigurationError, match="invalid JSON"):
+        get_service_account_credentials(settings, ["scope1"])
+
+
